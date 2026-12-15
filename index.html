@@ -31,6 +31,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
 <header>
   <h1>現場日程管理</h1><span id="st"></span>
   <button id="reload">再読込</button>
+  <button id="pst">貼り付けで取込</button>
   <button class="p" id="imp">システム抽出ファイルを取込</button>
   <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
 </header>
@@ -46,6 +47,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
     <tbody id="tb"></tbody>
   </table></div>
 </main>
+<dialog id="pd"><p>見出し行ごとコピーして貼り付けてください（Excel・システム画面どちらも可。列は一部だけでも可）</p><textarea id="pt" rows="12" style="width:100%"></textarea><p style="text-align:right"><button id="px">キャンセル</button> <button class="p" id="pg">確認へ</button></p></dialog>
 <dialog id="dlg"><div id="dc"></div><p style="text-align:right"><button id="dx">閉じる</button> <button class="p" id="go" hidden>反映する</button></p></dialog>
 <script>
 const API='https://script.google.com/macros/s/AKfycbwoRm8OKSEyTlqugzluCK6IzXLoLGmEDv82Ol8qyToAPb0ILCUMT2QhTbbH7yjvQ-DZ-w/exec'; // ← GASのウェブアプリURLに置換
@@ -96,34 +98,57 @@ function detail(k){
   $('#dlg').showModal();
 }
 // ---- 取込 ----
-const fmt=(v,t)=>{if(typeof v!=='number')return String(v??'').trim();
+const fmt=(v,k)=>{
+  if(!(k in DT))return String(v??'').trim();
+  const t=DT[k];
+  if(typeof v!=='number'){v=String(v??'').trim();
+    if(/^\d{5}(\.\d+)?$/.test(v))v=+v;
+    else{const m=v.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+      return m?`${m[1]}-${p2(m[2])}-${p2(m[3])}`+(t&&m[4]?` ${p2(m[4])}:${m[5]}`:''):v}}
   const d=new Date(Math.round((v-25569)*1440)*60000);
   const s=`${d.getUTCFullYear()}-${p2(d.getUTCMonth()+1)}-${p2(d.getUTCDate())}`;
   return t?`${s} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`:s};
+function tsv(s){const a=[];let r=[],c='',q=false;
+  for(let i=0;i<s.length;i++){const ch=s[i];
+    if(q){if(ch==='"'){if(s[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"'&&c==='')q=true;
+    else if(ch==='\t'){r.push(c);c=''}
+    else if(ch==='\n'){r.push(c);a.push(r);r=[];c=''}
+    else if(ch!=='\r')c+=ch}
+  if(c!==''||r.length){r.push(c);a.push(r)}
+  return a}
 $('#imp').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;e.target.value='';
   const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-  const a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  stage(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}),f.name);
+};
+$('#pst').onclick=()=>{$('#pt').value='';$('#pd').showModal()};
+$('#px').onclick=()=>$('#pd').close();
+$('#pg').onclick=()=>{const a=tsv($('#pt').value).filter(r=>r.some(c=>c.trim()));$('#pd').close();
+  if(a.length<2){alert('見出し行を含めて2行以上貼り付けてください');return}stage(a,'貼り付けデータ')};
+function stage(a,name){
   const hd=a.shift().map(h=>String(h).trim());
   if(!hd.includes('報告書No')){alert('「報告書No」列が見つかりません');return}
   const map=new Map();let dup=0;
-  a.forEach(r=>{const o={};F.forEach(k=>{const i=hd.indexOf(k);o[k]=i<0?'':fmt(r[i],DT[k])});
+  const cur=new Map(rows.map(r=>[r['報告書No'],r])),ki=hd.indexOf('報告書No');
+  a.forEach(r=>{const c=cur.get(String(r[ki]).trim())||{},o={};
+    F.forEach(k=>{const i=hd.indexOf(k);o[k]=i<0?(c[k]??''):fmt(r[i],k)}); // 貼り付けに無い列は既存値を維持
     if(!o['報告書No'])return;if(map.has(o['報告書No']))dup++;map.set(o['報告書No'],o)}); // 同一No.は後勝ち
-  const inc=[...map.values()],cur=new Map(rows.map(r=>[r['報告書No'],r]));
+  const inc=[...map.values()];
   const nw=[],ch=[];let same=0;
   inc.forEach(o=>{const c=cur.get(o['報告書No']);if(!c)return nw.push(o);
     const d=F.filter(k=>String(c[k]??'')!==o[k]);d.length?ch.push([o,d]):same++});
   const inSet=new Set(inc.map(o=>o['報告書No'])),out=rows.filter(r=>!inSet.has(r['報告書No'])&&r['抽出状況']!=='抽出外');
   pend=inc;
-  $('#dc').innerHTML=`<h3>取込内容の確認（${esc(f.name)}）</h3>
+  $('#dc').innerHTML=`<h3>取込内容の確認（${esc(name)}）</h3>
    <p>新規 <b>${nw.length}</b>／更新 <b>${ch.length}</b>／変更なし ${same}／ファイル内重複 ${dup}（統合済）／今回抽出に無い <b>${out.length}</b></p>
    <label><input type="checkbox" id="part"> 一部のみの抽出（抽出外の判定をしない）</label>
    ${nw.length?`<h4>新規</h4>${nw.map(o=>`<div class="sub"><span class="tag new">新規</span> ${esc(o['報告書No'])} ${esc(o['お客様名'])}</div>`).join('')}`:''}
    ${ch.length?`<h4>更新</h4>${ch.map(([o,d])=>`<div class="sub">${esc(o['報告書No'])} ${esc(o['お客様名'])}：${d.join('、')}</div>`).join('')}`:''}
    ${out.length?`<h4>抽出に無い（完了の可能性）</h4>${out.map(r=>`<div class="sub"><span class="tag out">抽出外</span> ${esc(r['報告書No'])} ${esc(r['お客様名'])}</div>`).join('')}`:''}`;
   $('#go').hidden=false;$('#dlg').showModal();
-};
+}
 $('#go').onclick=async()=>{
   $('#go').disabled=true;
   try{const j=await api({action:'upsert',rows:pend,full:!$('#part').checked});
