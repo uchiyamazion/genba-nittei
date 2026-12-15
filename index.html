@@ -48,7 +48,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
 </main>
 <dialog id="dlg"><div id="dc"></div><p style="text-align:right"><button id="dx">閉じる</button> <button class="p" id="go" hidden>反映する</button></p></dialog>
 <script>
-const API='YOUR_GAS_WEB_APP_URL'; // ← GASのウェブアプリURLに置換
+const API='https://script.google.com/macros/s/AKfycbwoRm8OKSEyTlqugzluCK6IzXLoLGmEDv82Ol8qyToAPb0ILCUMT2QhTbbH7yjvQ-DZ-w/exec'; // ← GASのウェブアプリURLに置換
 const F=['報告書No','受付日時','訪問日','お客様名','住所（番地まで）','明細状況','完了','処部','依頼日時','件名管理者','区分','商品品番','状況','コメント','締日','オプション項目'];
 const DT={'受付日時':1,'依頼日時':1,'訪問日':0,'締日':0};
 let rows=[],hist=[],pend=null,flt='';
