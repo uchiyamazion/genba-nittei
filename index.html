@@ -46,7 +46,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
   <div class="chips" id="chips"></div>
   <div class="bar">
     <input type="search" id="q" placeholder="お客様名・報告書No・住所・コメントで検索">
-    <select id="mgr"><option value="">担当：全員</option></select>
+    <select id="mgr"><option value="">サービスマン：全員</option></select>
     <select id="ext"><option value="">全件</option><option>抽出中</option><option>抽出外</option></select>
     <select id="pl"><option value="">予定日：全て</option><option value="no">予定日 未設定</option><option value="yes">予定日 設定済</option></select>
     <select id="so"><option value="">並び順：標準</option><option value="sm">サービスマン順</option><option value="pl">予定日順</option><option value="cu">お客様名順</option></select>
@@ -80,8 +80,8 @@ async function api(body){
 async function load(){
   $('#st').textContent='読込中…';
   try{const j=await api();rows=j.rows;hist=j.history;$('#st').textContent=`${rows.length}件 / 最終取込 ${rows.map(r=>r['最終抽出']).sort().pop()||'-'}`;
-    const ms=[...new Set(rows.map(r=>r['件名管理者']).filter(Boolean))];
-    $('#mgr').innerHTML='<option value="">担当：全員</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join('');
+    const cv=$('#mgr').value,ms=[...new Set(rows.map(r=>opt(r,'ｻｰﾋﾞｽﾏﾝ名')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+    $('#mgr').innerHTML='<option value="">サービスマン：全員</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join('');$('#mgr').value=ms.includes(cv)?cv:'';
     render();
   }catch(e){$('#st').textContent='エラー: '+e.message}
 }
@@ -97,7 +97,7 @@ function render(){
   const nn=rows.filter(need).length,dn=rows.filter(r=>r['連絡済']==='済').length;
   $('#chips').innerHTML=[['need','要連絡 '+nn],['done','連絡済 '+dn],['','全件 '+rows.length]].map(([v,t])=>`<span class="chip ${vw===v?'on':''}" data-v="${v}">${t}</span>`).join('')
     +' ｜ '+Object.entries(cnt).map(([k,v])=>`<span class="chip ${flt===k?'on':''}" data-f="${esc(k)}">${esc(k)} ${v}</span>`).join('');
-  const L=rows.filter(r=>(vw==='need'?need(r):vw==='done'?r['連絡済']==='済':true)&&(!flt||r['明細状況']===flt)&&(!m||r['件名管理者']===m)&&(!x||r['抽出状況']===x)&&(!pl||(pl==='no'?!r['予定日']:!!r['予定日']))&&(!q||Object.values(r).join(' ').includes(q)))
+  const L=rows.filter(r=>(vw==='need'?need(r):vw==='done'?r['連絡済']==='済':true)&&(!flt||r['明細状況']===flt)&&(!m||opt(r,'ｻｰﾋﾞｽﾏﾝ名')===m)&&(!x||r['抽出状況']===x)&&(!pl||(pl==='no'?!r['予定日']:!!r['予定日']))&&(!q||Object.values(r).join(' ').includes(q)))
     .sort((a,b)=>{const c=(x,y)=>x.localeCompare(y,'ja'),w=r=>r['受付日時']||'';
       if(so==='sm')return c(opt(a,'ｻｰﾋﾞｽﾏﾝ名'),opt(b,'ｻｰﾋﾞｽﾏﾝ名'))||c(w(a),w(b));
       if(so==='pl')return c((a['予定日']||'9')+(a['開始時刻']||''),(b['予定日']||'9')+(b['開始時刻']||''))||c(w(a),w(b));
