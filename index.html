@@ -17,7 +17,7 @@ main{padding:12px 16px;max-width:1400px;margin:auto}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.bar input[type=search]{flex:1;min-width:180px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:3px 10px;border-radius:99px;background:var(--c);border:1px solid var(--b);cursor:pointer}.chip.on{background:var(--p);color:#fff}
 .wrap{overflow-x:auto;background:var(--c);border:1px solid var(--b);border-radius:8px}
-table{border-collapse:collapse;width:100%;min-width:900px}th,td{padding:8px 10px;border-bottom:1px solid var(--b);text-align:left;vertical-align:top}
+table{border-collapse:collapse;width:100%;min-width:1100px}th,td{padding:8px 10px;border-bottom:1px solid var(--b);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--m);white-space:nowrap}tr.r{cursor:pointer}tr.r:hover{background:var(--bg)}
 .cm{max-width:340px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--m)}
 .tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;background:var(--wn)}.tag.out{background:var(--ng)}.tag.new{background:var(--ok)}
@@ -43,7 +43,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
     <select id="ext"><option value="">全件</option><option>抽出中</option><option>抽出外</option></select>
   </div>
   <div class="wrap"><table>
-    <thead><tr><th>訪問日</th><th>報告書No</th><th>お客様名</th><th>処理内容</th><th>状況</th><th>担当</th><th>サービスマン</th><th>最新コメント</th><th>更新</th></tr></thead>
+    <thead><tr><th>連絡</th><th>訪問日</th><th>受付から</th><th>報告書No</th><th>お客様名</th><th>処理内容</th><th>状況</th><th>担当</th><th>サービスマン</th><th>最新コメント</th><th>更新</th></tr></thead>
     <tbody id="tb"></tbody>
   </table></div>
 </main>
@@ -53,7 +53,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
 const API='https://script.google.com/macros/s/AKfycbwoRm8OKSEyTlqugzluCK6IzXLoLGmEDv82Ol8qyToAPb0ILCUMT2QhTbbH7yjvQ-DZ-w/exec'; // ← GASのウェブアプリURLに置換
 const F=['報告書No','受付日時','訪問日','お客様名','住所（番地まで）','明細状況','完了','処部','依頼日時','件名管理者','区分','商品品番','状況','コメント','締日','オプション項目'];
 const DT={'受付日時':1,'依頼日時':1,'訪問日':0,'締日':0};
-let rows=[],hist=[],pend=null,flt='';
+let rows=[],hist=[],pend=null,flt='',vw='need';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const opt=(r,k)=>(String(r['オプション項目']||'').match(new RegExp(k+':([^ ]*)'))||[])[1]||'';
@@ -76,24 +76,35 @@ async function load(){
     render();
   }catch(e){$('#st').textContent='エラー: '+e.message}
 }
+const need=r=>/部品入庫済/.test(r['コメント'])&&r['連絡済']!=='済'&&r['抽出状況']!=='抽出外'; // 部品入荷済・日程未連絡
+const age=r=>{const d=Math.floor((new Date(today)-new Date((r['受付日時']||'').slice(0,10)))/864e5);return isNaN(d)?'':d};
 function render(){
   const q=$('#q').value.trim(),m=$('#mgr').value,x=$('#ext').value;
   const cnt={};rows.forEach(r=>cnt[r['明細状況']]=(cnt[r['明細状況']]||0)+1);
-  $('#chips').innerHTML=`<span class="chip ${flt?'':'on'}" data-f="">すべて ${rows.length}</span>`+Object.entries(cnt).map(([k,v])=>`<span class="chip ${flt===k?'on':''}" data-f="${esc(k)}">${esc(k)} ${v}</span>`).join('');
-  const L=rows.filter(r=>(!flt||r['明細状況']===flt)&&(!m||r['件名管理者']===m)&&(!x||r['抽出状況']===x)&&(!q||Object.values(r).join(' ').includes(q)))
-    .sort((a,b)=>(a['訪問日']||'9').localeCompare(b['訪問日']||'9'));
-  $('#tb').innerHTML=L.map(r=>`<tr class="r ${r['訪問日']===today?'today':''}" data-k="${esc(r['報告書No'])}">
+  const nn=rows.filter(need).length,dn=rows.filter(r=>r['連絡済']==='済').length;
+  $('#chips').innerHTML=[['need','要連絡 '+nn],['done','連絡済 '+dn],['','全件 '+rows.length]].map(([v,t])=>`<span class="chip ${vw===v?'on':''}" data-v="${v}">${t}</span>`).join('')
+    +' ｜ '+Object.entries(cnt).map(([k,v])=>`<span class="chip ${flt===k?'on':''}" data-f="${esc(k)}">${esc(k)} ${v}</span>`).join('');
+  const L=rows.filter(r=>(vw==='need'?need(r):vw==='done'?r['連絡済']==='済':true)&&(!flt||r['明細状況']===flt)&&(!m||r['件名管理者']===m)&&(!x||r['抽出状況']===x)&&(!q||Object.values(r).join(' ').includes(q)))
+    .sort((a,b)=>vw==='need'?(a['受付日時']||'').localeCompare(b['受付日時']||''):(a['訪問日']||'9').localeCompare(b['訪問日']||'9'));
+  $('#tb').innerHTML=L.map(r=>{const k=esc(r['報告書No']),d=age(r);return `<tr class="r ${r['訪問日']===today?'today':''}" data-k="${k}">
+    <td>${r['連絡済']==='済'?`<span class="tag new">済 ${esc((r['連絡日時']||'').slice(5))}</span> <button data-m="0" data-k="${k}">取消</button>`:`<button class="p" data-m="1" data-k="${k}">連絡済にする</button>`}</td>
     <td>${esc((r['訪問日']||'').slice(5))}${opt(r,'訪問希望日')&&opt(r,'訪問希望日')!=='未設定'?`<div class="sub">希望 ${esc(opt(r,'訪問希望日'))}</div>`:''}</td>
-    <td>${esc(r['報告書No'])}</td><td>${esc(r['お客様名'])}<div class="sub">${esc(r['住所（番地まで）'].replace(/\s+/g,''))}</div></td>
+    <td>${d===''?'':`<span class="${d>=7?'tag':''}">${d}日</span>`}</td>
+    <td>${k}</td><td>${esc(r['お客様名'])}<div class="sub">${esc(r['住所（番地まで）'].replace(/\s+/g,''))}</div></td>
     <td>${esc(opt(r,'処理内容'))}<div class="sub">${esc(r['商品品番'])}</div></td>
     <td><span class="tag">${esc(r['明細状況'])}</span> ${r['抽出状況']==='抽出外'?'<span class="tag out">抽出外</span>':''}</td>
     <td>${esc(r['件名管理者'])}</td><td>${esc(opt(r,'ｻｰﾋﾞｽﾏﾝ名'))}</td>
-    <td><div class="cm">${esc(r['コメント'])}</div></td><td class="sub">${esc((r['最終更新']||'').slice(5))}</td></tr>`).join('')||'<tr><td colspan="9">該当なし</td></tr>';
+    <td><div class="cm">${esc(r['コメント'])}</div></td><td class="sub">${esc((r['最終更新']||'').slice(5))}</td></tr>`}).join('')
+    ||`<tr><td colspan="11">${vw==='need'?'連絡待ちの案件はありません':'該当なし'}</td></tr>`;
+}
+async function mark(k,done){
+  const r=rows.find(r=>r['報告書No']===k);
+  try{const j=await api({action:'mark',key:k,done});r['連絡済']=done?'済':'';r['連絡日時']=j.at||'';render()}catch(e){alert(e.message)}
 }
 function detail(k){
   const r=rows.find(r=>r['報告書No']===k),h=hist.filter(h=>h['報告書No']===k).reverse();
   $('#go').hidden=true;
-  $('#dc').innerHTML=`<h3>${esc(k)}　${esc(r['お客様名'])}</h3><dl>${F.map(f=>`<dt>${f}</dt><dd>${esc(r[f])}</dd>`).join('')}<dt>初回取込 / 最終更新</dt><dd>${esc(r['初回取込'])} / ${esc(r['最終更新'])}</dd></dl>
+  $('#dc').innerHTML=`<h3>${esc(k)}　${esc(r['お客様名'])}</h3><dl>${F.map(f=>`<dt>${f}</dt><dd>${esc(r[f])}</dd>`).join('')}<dt>日程連絡</dt><dd>${esc(r['連絡済']?'済 '+r['連絡日時']:'未')}</dd><dt>初回取込 / 最終更新</dt><dd>${esc(r['初回取込'])} / ${esc(r['最終更新'])}</dd></dl>
     <h4>変更履歴（${h.length}）</h4>${h.map(x=>`<div class="sub">${esc(x['日時'])}　<b>${esc(x['項目'])}</b>：${esc(x['変更前']).slice(0,60)||'(空)'} → ${esc(x['変更後']).slice(0,80)}</div>`).join('')||'<div class="sub">変更なし</div>'}`;
   $('#dlg').showModal();
 }
@@ -158,8 +169,8 @@ $('#go').onclick=async()=>{
 $('#dx').onclick=()=>$('#dlg').close();
 $('#reload').onclick=load;
 ['#q','#mgr','#ext'].forEach(s=>$(s).oninput=render);
-$('#chips').onclick=e=>{const c=e.target.closest('.chip');if(c){flt=c.dataset.f;render()}};
-$('#tb').onclick=e=>{const t=e.target.closest('tr.r');if(t)detail(t.dataset.k)};
+$('#chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;if('v' in c.dataset)vw=c.dataset.v;else flt=flt===c.dataset.f?'':c.dataset.f;render()};
+$('#tb').onclick=e=>{const b=e.target.closest('button[data-m]');if(b){mark(b.dataset.k,b.dataset.m==='1');return}const t=e.target.closest('tr.r');if(t)detail(t.dataset.k)};
 load();
 </script>
 </body>
