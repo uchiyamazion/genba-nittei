@@ -45,7 +45,7 @@ dl{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;margin:0}dt{color:v
     <select id="so"><option value="">並び順：標準</option><option value="sm">サービスマン順</option><option value="pl">予定日順</option><option value="cu">お客様名順</option></select>
   </div>
   <div class="wrap"><table>
-    <thead><tr><th>連絡</th><th>予定日時</th><th>システム訪問日</th><th>受付から</th><th>報告書No</th><th>お客様名</th><th>処理内容</th><th>状況</th><th>担当</th><th>サービスマン</th><th>最新コメント</th><th>更新</th></tr></thead>
+    <thead><tr><th>連絡</th><th>予定日時・予想時間</th><th>システム訪問日</th><th>受付から</th><th>報告書No</th><th>お客様名</th><th>処理内容</th><th>状況</th><th>担当</th><th>サービスマン</th><th>最新コメント</th><th>更新</th></tr></thead>
     <tbody id="tb"></tbody>
   </table></div>
 </main>
@@ -79,6 +79,8 @@ async function load(){
   }catch(e){$('#st').textContent='エラー: '+e.message}
 }
 const need=r=>/部品入庫済/.test(r['コメント'])&&r['連絡済']!=='済'&&r['抽出状況']!=='抽出外'; // 部品入荷済・日程未連絡
+const endt=r=>{if(!r['開始時刻']||!r['予想作業時間'])return '';const [h,m]=r['開始時刻'].split(':').map(Number),e=h*60+m+Math.round(r['予想作業時間']*60);
+  return `<div class="sub">終了目安 ${p2(Math.floor(e/60)%24)}:${p2(e%60)}${e>=1440?'（翌日）':''}</div>`};
 const age=r=>{const d=Math.floor((new Date(today)-new Date((r['受付日時']||'').slice(0,10)))/864e5);return isNaN(d)?'':d};
 function render(){
   const q=$('#q').value.trim(),m=$('#mgr').value,x=$('#ext').value,pl=$('#pl').value,so=$('#so').value;
@@ -94,7 +96,7 @@ function render(){
       return vw==='need'?c(w(a),w(b)):c(a['訪問日']||'9',b['訪問日']||'9')});
   $('#tb').innerHTML=L.map(r=>{const k=esc(r['報告書No']),d=age(r);return `<tr class="r ${r['予定日']===today?'today':''}" data-k="${k}">
     <td>${r['連絡済']==='済'?`<span class="tag new">済 ${esc((r['連絡日時']||'').slice(5))}</span> <button data-m="0" data-k="${k}">取消</button>`:`<button class="p" data-m="1" data-k="${k}">連絡済にする</button>`}</td>
-    <td><input type="date" data-p="${k}" value="${esc(r['予定日'])}"> <input type="time" data-t="${k}" value="${esc(r['開始時刻'])}"></td>
+    <td><input type="date" data-p="${k}" value="${esc(r['予定日'])}"> <input type="time" data-t="${k}" value="${esc(r['開始時刻'])}"> <input type="number" data-h="${k}" step="0.5" min="0" max="24" placeholder="時間" style="width:70px" value="${esc(r['予想作業時間'])}">${endt(r)}</td>
     <td>${esc((r['訪問日']||'').slice(5))}${opt(r,'訪問希望日')&&opt(r,'訪問希望日')!=='未設定'?`<div class="sub">希望 ${esc(opt(r,'訪問希望日'))}</div>`:''}</td>
     <td>${d===''?'':`<span class="${d>=7?'tag':''}">${d}日</span>`}</td>
     <td>${k}</td><td>${esc(r['お客様名'])}<div class="sub">${esc(r['住所（番地まで）'].replace(/\s+/g,''))}</div></td>
@@ -111,7 +113,7 @@ async function mark(k,done){
 function detail(k){
   const r=rows.find(r=>r['報告書No']===k),h=hist.filter(h=>h['報告書No']===k).reverse();
   $('#go').hidden=true;
-  $('#dc').innerHTML=`<h3>${esc(k)}　${esc(r['お客様名'])}</h3><dl>${F.map(f=>`<dt>${f}</dt><dd>${esc(r[f])}</dd>`).join('')}<dt>予定日時</dt><dd>${esc(r['予定日']?r['予定日']+' '+(r['開始時刻']||'時刻未設定'):'未設定')}</dd><dt>日程連絡</dt><dd>${esc(r['連絡済']?'済 '+r['連絡日時']:'未')}</dd><dt>初回取込 / 最終更新</dt><dd>${esc(r['初回取込'])} / ${esc(r['最終更新'])}</dd></dl>
+  $('#dc').innerHTML=`<h3>${esc(k)}　${esc(r['お客様名'])}</h3><dl>${F.map(f=>`<dt>${f}</dt><dd>${esc(r[f])}</dd>`).join('')}<dt>予定日時</dt><dd>${esc((r['予定日']?r['予定日']+' '+(r['開始時刻']||'時刻未設定'):'未設定')+(r['予想作業時間']?'　予想'+r['予想作業時間']+'時間':''))}</dd><dt>日程連絡</dt><dd>${esc(r['連絡済']?'済 '+r['連絡日時']:'未')}</dd><dt>初回取込 / 最終更新</dt><dd>${esc(r['初回取込'])} / ${esc(r['最終更新'])}</dd></dl>
     <h4>変更履歴（${h.length}）</h4>${h.map(x=>`<div class="sub">${esc(x['日時'])}　<b>${esc(x['項目'])}</b>：${esc(x['変更前']).slice(0,60)||'(空)'} → ${esc(x['変更後']).slice(0,80)}</div>`).join('')||'<div class="sub">変更なし</div>'}`;
   $('#dlg').showModal();
 }
@@ -177,10 +179,10 @@ $('#dx').onclick=()=>$('#dlg').close();
 $('#reload').onclick=load;
 ['#q','#mgr','#ext','#pl','#so'].forEach(s=>$(s).oninput=render);
 $('#chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;if('v' in c.dataset)vw=c.dataset.v;else flt=flt===c.dataset.f?'':c.dataset.f;render()};
-$('#tb').onchange=async e=>{const i=e.target.closest('input[data-p],input[data-t]');if(!i)return;
-  const k=i.dataset.p||i.dataset.t,td=i.closest('td'),d=td.querySelector('[data-p]').value,t=td.querySelector('[data-t]').value;
+$('#tb').onchange=async e=>{const i=e.target.closest('input[data-p],input[data-t],input[data-h]');if(!i)return;
+  const k=i.dataset.p||i.dataset.t||i.dataset.h,td=i.closest('td'),d=td.querySelector('[data-p]').value,t=td.querySelector('[data-t]').value,h=td.querySelector('[data-h]').value;
   const r=rows.find(r=>r['報告書No']===k);
-  try{await api({action:'plan',key:k,date:d,time:t});r['予定日']=d;r['開始時刻']=d?t:'';render()}catch(er){alert(er.message);render()}};
+  try{await api({action:'plan',key:k,date:d,time:t,hours:h});r['予定日']=d;r['開始時刻']=d?t:'';r['予想作業時間']=h;render()}catch(er){alert(er.message);render()}};
 $('#tb').onclick=e=>{if(e.target.closest('input'))return;const b=e.target.closest('button[data-m]');if(b){mark(b.dataset.k,b.dataset.m==='1');return}const t=e.target.closest('tr.r');if(t)detail(t.dataset.k)};
 load();
 </script>
