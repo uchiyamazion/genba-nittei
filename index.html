@@ -91,6 +91,7 @@ const need=r=>/部品入庫済/.test(r['コメント'])&&r['連絡済']!=='済'&
 const hm=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
 const endHM=r=>{if(!r['開始時刻']||!r['予想作業時間'])return '';const e=hm(r['開始時刻'])+Math.round(r['予想作業時間']*60);return p2(Math.floor(e/60)%24)+':'+p2(e%60)};
 const chk=r=>(r['連絡済']==='済'&&!r['予定日'])||(r['予定日']&&r['予定日']<today&&r['抽出状況']!=='抽出外'); // 要確認
+const pu=r=>r['予定日']&&r['連絡済']!=='済'&&r['抽出状況']!=='抽出外'; // 予定日設定済・未連絡
 const newSet=()=>new Set(hist.filter(h=>h['項目']==='コメント'&&/部品入庫済/.test(h['変更後'])&&!/部品入庫済/.test(h['変更前'])&&(new Date(today)-new Date(h['日時'].slice(0,10)))/864e5<=3).map(h=>h['報告書No']));
 function loadWarn(){const g={},w=new Map(),add=(r,t)=>w.set(r['報告書No'],(w.get(r['報告書No'])||[]).concat(t));
   rows.forEach(r=>{const sv=opt(r,'ｻｰﾋﾞｽﾏﾝ名');if(sv&&r['予定日']&&r['抽出状況']!=='抽出外')(g[sv+'|'+r['予定日']]=g[sv+'|'+r['予定日']]||[]).push(r)});
@@ -123,13 +124,14 @@ function render(){
   const nn=rows.filter(need).length,dn=rows.filter(r=>r['連絡済']==='済').length,cn=rows.filter(chk).length;
   const tdn=rows.filter(r=>r['予定日']===today&&r['抽出状況']!=='抽出外').length,od=rows.filter(r=>r['予定日']&&r['予定日']<today&&r['抽出状況']!=='抽出外').length;
   $('#sum').innerHTML=`要連絡 <b>${nn}</b>件 ／ 本日訪問 <b>${tdn}</b>件 ／ 予定日超過 <b class="${od?'warn':''}">${od}</b>件 ／ 部品入庫の新着 <b>${rows.filter(r=>nw.has(r['報告書No'])&&need(r)).length}</b>件`;
-  $('#chips').innerHTML=[['need','要連絡 '+nn],['chk','要確認 '+cn],['done','連絡済 '+dn],['','全件 '+rows.length]].map(([v,t])=>`<span class="chip ${vw===v?'on':''}" data-v="${v}">${t}</span>`).join('')
+  $('#chips').innerHTML=[['need','要連絡 '+nn],['pu','予定済・未連絡 '+rows.filter(pu).length],['chk','要確認 '+cn],['done','連絡済 '+dn],['','全件 '+rows.length]].map(([v,t])=>`<span class="chip ${vw===v?'on':''}" data-v="${v}">${t}</span>`).join('')
     +' ｜ '+Object.entries(cnt).map(([k,v])=>`<span class="chip ${flt===k?'on':''}" data-f="${esc(k)}">${esc(k)} ${v}</span>`).join('');
-  const L=rows.filter(r=>(vw==='need'?need(r):vw==='done'?r['連絡済']==='済':vw==='chk'?chk(r):true)&&(!flt||r['明細状況']===flt)&&(!m||opt(r,'ｻｰﾋﾞｽﾏﾝ名')===m)&&(!x||r['抽出状況']===x)&&(!pl||(pl==='no'?!r['予定日']:!!r['予定日']))&&(!q||Object.values(r).join(' ').includes(q)))
+  const L=rows.filter(r=>(vw==='need'?need(r):vw==='done'?r['連絡済']==='済':vw==='chk'?chk(r):vw==='pu'?pu(r):true)&&(!flt||r['明細状況']===flt)&&(!m||opt(r,'ｻｰﾋﾞｽﾏﾝ名')===m)&&(!x||r['抽出状況']===x)&&(!pl||(pl==='no'?!r['予定日']:!!r['予定日']))&&(!q||Object.values(r).join(' ').includes(q)))
     .sort((a,b)=>{const c=(x,y)=>x.localeCompare(y,'ja'),w=r=>r['受付日時']||'';
       if(so==='sm')return c(opt(a,'ｻｰﾋﾞｽﾏﾝ名'),opt(b,'ｻｰﾋﾞｽﾏﾝ名'))||c(w(a),w(b));
       if(so==='pl')return c((a['予定日']||'9')+(a['開始時刻']||''),(b['予定日']||'9')+(b['開始時刻']||''))||c(w(a),w(b));
       if(so==='cu')return c(a['お客様名'],b['お客様名']);
+      if(vw==='pu')return c((a['予定日']||'')+(a['開始時刻']||''),(b['予定日']||'')+(b['開始時刻']||''));
       return vw==='need'?c(w(a),w(b)):c(a['訪問日']||'9',b['訪問日']||'9')});
   $('#tb').innerHTML=L.map(r=>{const k=esc(r['報告書No']),d=age(r);return `<tr class="r ${r['予定日']===today?'today':''}" data-k="${k}">
     <td data-l="連絡">${r['連絡済']==='済'?`<span class="tag new">済 ${esc((r['連絡日時']||'').slice(5))}</span> <button data-m="0" data-k="${k}">取消</button>`:`<button class="p" data-m="1" data-k="${k}">連絡済にする</button>`} <button data-msg="${k}">文面コピー</button></td>
