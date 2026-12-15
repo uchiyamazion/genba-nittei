@@ -103,7 +103,7 @@ function render(){
       return vw==='need'?c(w(a),w(b)):c(a['訪問日']||'9',b['訪問日']||'9')});
   $('#tb').innerHTML=L.map(r=>{const k=esc(r['報告書No']),d=age(r);return `<tr class="r ${r['予定日']===today?'today':''}" data-k="${k}">
     <td data-l="連絡">${r['連絡済']==='済'?`<span class="tag new">済 ${esc((r['連絡日時']||'').slice(5))}</span> <button data-m="0" data-k="${k}">取消</button>`:`<button class="p" data-m="1" data-k="${k}">連絡済にする</button>`}</td>
-    <td data-l="予定"><input type="date" data-p="${k}" value="${esc(r['予定日'])}"> <input type="time" data-t="${k}" value="${esc(r['開始時刻'])}"> <input type="number" data-h="${k}" step="0.5" min="0" max="24" placeholder="時間" style="width:70px" value="${esc(r['予想作業時間'])}">${endt(r)}</td>
+    <td data-l="予定"><input type="date" data-p="${k}" value="${esc(r['予定日'])}"> <input type="time" step="900" data-t="${k}" value="${esc(r['開始時刻'])}"> <input type="number" data-h="${k}" step="0.25" min="0" max="24" placeholder="時間" style="width:70px" value="${esc(r['予想作業時間'])}">${endt(r)}</td>
     <td data-l="システム訪問日">${esc((r['訪問日']||'').slice(5))}${opt(r,'訪問希望日')&&opt(r,'訪問希望日')!=='未設定'?`<div class="sub">希望 ${esc(opt(r,'訪問希望日'))}</div>`:''}</td>
     <td data-l="受付から">${d===''?'':`<span class="${d>=7?'tag':''}">${d}日</span>`}</td>
     <td data-l="報告書No">${k}</td><td data-l="お客様">${esc(r['お客様名'])}<div class="sub">${esc(r['住所（番地まで）'].replace(/\s+/g,''))}</div></td>
