@@ -91,7 +91,7 @@ const need=r=>/部品入庫済/.test(r['コメント'])&&r['連絡済']!=='済'&
 const hm=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
 const endHM=r=>{if(!r['開始時刻']||!r['予想作業時間'])return '';const e=hm(r['開始時刻'])+Math.round(r['予想作業時間']*60);return p2(Math.floor(e/60)%24)+':'+p2(e%60)};
 const chk=r=>(r['連絡済']==='済'&&!r['予定日'])||(r['予定日']&&r['予定日']<today&&r['抽出状況']!=='抽出外'); // 要確認
-const pu=r=>r['予定日']&&r['連絡済']!=='済'&&r['抽出状況']!=='抽出外'; // 予定日設定済・未連絡
+const pu=r=>r['予定日']&&r['連絡済']!=='済'; // 予定日設定済・未連絡（抽出外も含む）
 const newSet=()=>new Set(hist.filter(h=>h['項目']==='コメント'&&/部品入庫済/.test(h['変更後'])&&!/部品入庫済/.test(h['変更前'])&&(new Date(today)-new Date(h['日時'].slice(0,10)))/864e5<=3).map(h=>h['報告書No']));
 function loadWarn(){const g={},w=new Map(),add=(r,t)=>w.set(r['報告書No'],(w.get(r['報告書No'])||[]).concat(t));
   rows.forEach(r=>{const sv=opt(r,'ｻｰﾋﾞｽﾏﾝ名');if(sv&&r['予定日']&&r['抽出状況']!=='抽出外')(g[sv+'|'+r['予定日']]=g[sv+'|'+r['予定日']]||[]).push(r)});
