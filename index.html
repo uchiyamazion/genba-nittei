@@ -39,8 +39,8 @@ textarea{width:100%;min-width:160px;font:inherit;color:inherit;background:var(--
   <h1>現場日程管理</h1><span id="st"></span>
   <button id="reload">再読込</button>
   <button id="sch">日別予定</button>
-  <button id="pst">貼り付けで取込</button>
-  <button class="p" id="imp">システム抽出ファイルを取込</button>
+  <button class="p" id="pst">貼り付けで取込</button>
+  <button id="imp">ファイルから取込</button>
   <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
 </header>
 <main>
@@ -203,7 +203,8 @@ function stage(a,name){
   pend=inc;
   $('#dc').innerHTML=`<h3>取込内容の確認（${esc(name)}）</h3>
    <p>新規 <b>${nw.length}</b>／更新 <b>${ch.length}</b>／変更なし ${same}／ファイル内重複 ${dup}（統合済）／今回抽出に無い <b>${out.length}</b></p>
-   <label><input type="checkbox" id="part"> 一部のみの抽出（抽出外の判定をしない）</label>
+   <label><input type="checkbox" id="part" checked> 一部のみの抽出（抽出外の判定をしない）</label>
+   <div class="sub">全件を貼り付けたときだけチェックを外すと、一覧に無い案件（完了分など）が「抽出外」になります</div>
    ${nw.length?`<h4>新規</h4>${nw.map(o=>`<div class="sub"><span class="tag new">新規</span> ${esc(o['報告書No'])} ${esc(o['お客様名'])}</div>`).join('')}`:''}
    ${ch.length?`<h4>更新</h4>${ch.map(([o,d])=>`<div class="sub">${esc(o['報告書No'])} ${esc(o['お客様名'])}：${d.join('、')}</div>`).join('')}`:''}
    ${out.length?`<h4>抽出に無い（完了の可能性）</h4>${out.map(r=>`<div class="sub"><span class="tag out">抽出外</span> ${esc(r['報告書No'])} ${esc(r['お客様名'])}</div>`).join('')}`:''}`;
